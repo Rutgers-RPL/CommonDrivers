@@ -23,18 +23,25 @@
     ((((float)raw * (float)range) / 32768.0f) * (std::numbers::pi / 180.0f))
 
 namespace {
-BMI08_INTF_RET_TYPE bosch_read(uint8_t reg_addr, uint8_t* reg_data,
-                               uint32_t length, void* intf_ptr) {
-    auto* protocol = static_cast<Common::Protocol*>(intf_ptr);
-    return protocol->read(Common::ConstSpan(&reg_addr, 1),
-                          Common::Span(reg_data, length),
-                          Common::AddressSize::Byte);
+BMI08_INTF_RET_TYPE bosch_read(uint8_t reg_addr, uint8_t* reg_data, uint32_t length, void* intf_ptr) {
+    auto* intf = static_cast<Common::BMI088::BMI088_INTF*>(intf_ptr);
+    bool ret = intf->protocol.read(Common::ConstSpan(&reg_addr, 1), Common::Span(reg_data, length), Common::AddressSize::Byte);
+
+    if (intf->isAccel) {
+        for (uint32_t i = length - 1; i > 0; i--) {
+            reg_data[i] = reg_data[i - 1];
+        }
+
+        reg_data[0] = 0;
+    }
+
+    return ret;
 }
 
 BMI08_INTF_RET_TYPE bosch_write(uint8_t reg_addr, const uint8_t* reg_data,
                                 uint32_t length, void* intf_ptr) {
-    auto* protocol = static_cast<Common::Protocol*>(intf_ptr);
-    return protocol->write(Common::ConstSpan(&reg_addr, 1),
+    auto* intf = static_cast<Common::BMI088::BMI088_INTF*>(intf_ptr);
+    return intf->protocol.write(Common::ConstSpan(&reg_addr, 1),
                            Common::ConstSpan(reg_data, length),
                            Common::AddressSize::Byte);
 }
@@ -76,8 +83,8 @@ bool BMI088::init() {
     struct bmi08_accel_int_channel_cfg accel_new_data_int_cfg;
     struct bmi08_gyro_int_channel_cfg gyro_new_data_int_cfg;
 
-    dev.intf_ptr_accel = &accel;
-    dev.intf_ptr_gyro = &gyro;
+    dev.intf_ptr_accel = &accel_intf;
+    dev.intf_ptr_gyro = &gyro_intf;
     dev.intf = BMI08_SPI_INTF;
     dev.variant = BMI088_VARIANT;
     dev.read_write_len = 8;
@@ -119,10 +126,10 @@ bool BMI088::init() {
     if (ret != BMI08_OK)
         return false;
 
-    ret = bmi08a_load_config_file(&dev);
-    LOG("BMI088a load returned %d\r\n", ret);
-    if (ret != BMI08_OK)
-        return false;
+    // ret = bmi08a_load_config_file(&dev);
+    // LOG("BMI088a load returned %d\r\n", ret);
+    // if (ret != BMI08_OK)
+    //     return false;
 
     ret = bmi08a_set_power_mode(&dev);
     LOG("BMI088a power returned %d\r\n", ret);
@@ -139,10 +146,10 @@ bool BMI088::init() {
     if (ret != BMI08_OK)
         return false;
 
-    ret = bmi08g_soft_reset(&dev);
-    LOG("BMI088g reset returned %d\r\n", ret);
-    if (ret != BMI08_OK)
-        return false;
+    // ret = bmi08g_soft_reset(&dev);
+    // LOG("BMI088g reset returned %d\r\n", ret);
+    // if (ret != BMI08_OK)
+    //     return false;
 
     ret = bmi08g_init(&dev);
     LOG("BMI088g init returned %d\r\n", ret);

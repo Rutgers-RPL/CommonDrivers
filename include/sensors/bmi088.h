@@ -15,15 +15,21 @@
 
 namespace Common {
 class BMI088 final : public Sensor {
+public:
+    struct BMI088_INTF {
+        Protocol& protocol;
+        bool isAccel;
+    };
+
 private:
     struct bmi08_dev dev;
-    Protocol& accel;
-    Protocol& gyro;
+    BMI088_INTF accel_intf;
+    BMI088_INTF gyro_intf;
 
 public:
-    BMI088(Protocol& accel_, Protocol& gyro_) : accel{accel_}, gyro{gyro_} {
-        assert(accel.type() == ProtocolType::SPI);
-        assert(gyro.type() == ProtocolType::SPI);
+    BMI088(Protocol& accel_, Protocol& gyro_) : accel_intf{accel_, true}, gyro_intf{gyro_, false} {
+        assert(accel_.type() == ProtocolType::SPI);
+        assert(gyro_.type() == ProtocolType::SPI);
     }
     bool init() override;
     bool read(Packet& packet) override;
