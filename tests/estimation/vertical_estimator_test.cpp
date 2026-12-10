@@ -1,6 +1,7 @@
 #include "vertical_estimator.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <gtest/gtest.h>
@@ -89,15 +90,15 @@ TEST(VerticalEstimatorTest, RejectsBaroSpike) {
     VerticalEstimator est;
     const Quaternion level = {1.0f, 0.0f, 0.0f, 0.0f};
     const Vector3D still = {0.0f, 0.0f, 9.81f};
-    bool used[2];
+    std::array<bool, 2> used{};
     for (int i = 0; i < 2000; i++) {
         est.predict(0.005f, true);
         est.updateAccel(still, level, 1.0f);
         est.updatePad();
-        BaroSample s[2] = {{true, 0.0f, 9.0f}, {true, 0.0f, 9.0f}};
+        std::array<BaroSample, 2> s = {{{true, 0.0f, 9.0f}, {true, 0.0f, 9.0f}}};
         est.updateBaros(s, used);
     }
-    BaroSample spike[2] = {{true, 100.0f, 9.0f}, {false, 0.0f, 9.0f}};
+    std::array<BaroSample, 2> spike = {{{true, 100.0f, 9.0f}, {false, 0.0f, 9.0f}}};
     est.predict(0.005f, true);
     est.updateBaros(spike, used);
     EXPECT_FALSE(used[0]);
@@ -134,12 +135,12 @@ TEST(VerticalEstimatorTest, MatchesMatlabVectors) {
         if (on_pad[i] != 0.0)
             est.updatePad();
 
-        const BaroSample baros[2] = {
+        const std::array<BaroSample, 2> baros = {{
             {v["bmp_new"][i] != 0.0, static_cast<float>(v["bmp_alt"][i]),
              R_BMP},
             {v["ms_new"][i] != 0.0, static_cast<float>(v["ms_alt"][i]), R_MS},
-        };
-        bool used[2];
+        }};
+        std::array<bool, 2> used{};
         const bool transonic = est.updateBaros(baros, used);
 
         if (transonic != (v["transonic"][i] != 0.0) ||

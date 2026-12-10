@@ -5,14 +5,16 @@
 namespace Common {
 namespace {
 constexpr int N = VerticalEstimator::N;
+using Vec = VerticalEstimator::Vec;
+using Mat = VerticalEstimator::Mat;
 
-constexpr float H_ACC[N] = {0, 0, 1, 1, 0, 0};
-constexpr float H_BARO[VerticalEstimator::NUM_BARO][N] = {
+constexpr Vec H_ACC = {0, 0, 1, 1, 0, 0};
+constexpr std::array<Vec, VerticalEstimator::NUM_BARO> H_BARO = {{
     {1, 0, 0, 0, 1, 0},
     {1, 0, 0, 0, 0, 1},
-};
-constexpr float H_ALT[N] = {1, 0, 0, 0, 0, 0};
-constexpr float H_VEL[N] = {0, 1, 0, 0, 0, 0};
+}};
+constexpr Vec H_ALT = {1, 0, 0, 0, 0, 0};
+constexpr Vec H_VEL = {0, 1, 0, 0, 0, 0};
 } // namespace
 
 VerticalEstimator::VerticalEstimator(const EstimatorConfig& cfg) : cfg_(cfg) {
@@ -20,18 +22,16 @@ VerticalEstimator::VerticalEstimator(const EstimatorConfig& cfg) : cfg_(cfg) {
 }
 
 void VerticalEstimator::reset() {
-    for (int i = 0; i < N; i++) {
-        x_[i] = 0.0f;
-        for (int j = 0; j < N; j++)
-            P_[i][j] = (i == j) ? cfg_.P0[i] : 0.0f;
-    }
-    for (int k = 0; k < NUM_BARO; k++)
-        n_rej_[k] = 0;
+    x_ = {};
+    P_ = {};
+    n_rej_ = {};
+    for (int i = 0; i < N; i++)
+        P_[i][i] = cfg_.P0[i];
 }
 
 void VerticalEstimator::predict(float dt, bool on_pad) {
     // F: constant acceleration for h, v, a; biases constant
-    float F[N][N] = {};
+    Mat F{};
     for (int i = 0; i < N; i++)
         F[i][i] = 1.0f;
     F[H][V] = dt;
@@ -39,9 +39,9 @@ void VerticalEstimator::predict(float dt, bool on_pad) {
     F[V][A] = dt;
 
     // Q: white jerk on h, v, a; random walk on biases
-    const float G[3] = {dt * dt * dt / 6.0f, 0.5f * dt * dt, dt};
+    const std::array<float, 3> G = {dt * dt * dt / 6.0f, 0.5f * dt * dt, dt};
     const float sj2 = cfg_.sigma_j * cfg_.sigma_j;
-    float Q[N][N] = {};
+    Mat Q{};
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 3; j++)
             Q[i][j] = sj2 * G[i] * G[j];
@@ -51,23 +51,18 @@ void VerticalEstimator::predict(float dt, bool on_pad) {
     Q[B_BARO1][B_BARO1] = cfg_.q_baro_bias * cfg_.q_baro_bias * dt;
 
     // x = F x
-    float xn[N];
-    for (int i = 0; i < N; i++) {
-        xn[i] = 0.0f;
+    Vec xn{};
+    for (int i = 0; i < N; i++)
         for (int k = 0; k < N; k++)
             xn[i] += F[i][k] * x_[k];
-    }
-    for (int i = 0; i < N; i++)
-        x_[i] = xn[i];
+    x_ = xn;
 
     // P = F P F' + Q
-    float FP[N][N];
+    Mat FP{};
     for (int i = 0; i < N; i++)
-        for (int j = 0; j < N; j++) {
-            FP[i][j] = 0.0f;
+        for (int j = 0; j < N; j++)
             for (int k = 0; k < N; k++)
                 FP[i][j] += F[i][k] * P_[k][j];
-        }
     for (int i = 0; i < N; i++)
         for (int j = 0; j < N; j++) {
             float s = 0.0f;
@@ -77,13 +72,11 @@ void VerticalEstimator::predict(float dt, bool on_pad) {
         }
 }
 
-void VerticalEstimator::scalarUpdate(const float (&Hrow)[N], float z, float R) {
-    float PHt[N];
-    for (int i = 0; i < N; i++) {
-        PHt[i] = 0.0f;
+void VerticalEstimator::scalarUpdate(const Vec& Hrow, float z, float R) {
+    Vec PHt{};
+    for (int i = 0; i < N; i++)
         for (int k = 0; k < N; k++)
             PHt[i] += P_[i][k] * Hrow[k];
-    }
 
     float S = R;
     float Hx = 0.0f;
@@ -92,7 +85,7 @@ void VerticalEstimator::scalarUpdate(const float (&Hrow)[N], float z, float R) {
         Hx += Hrow[k] * x_[k];
     }
 
-    float K[N];
+    Vec K{};
     for (int i = 0; i < N; i++)
         K[i] = PHt[i] / S;
 
@@ -101,18 +94,16 @@ void VerticalEstimator::scalarUpdate(const float (&Hrow)[N], float z, float R) {
         x_[i] += K[i] * r;
 
     // P = (I - K H) P
-    float HP[N];
-    for (int j = 0; j < N; j++) {
-        HP[j] = 0.0f;
+    Vec HP{};
+    for (int j = 0; j < N; j++)
         for (int k = 0; k < N; k++)
             HP[j] += Hrow[k] * P_[k][j];
-    }
     for (int i = 0; i < N; i++)
         for (int j = 0; j < N; j++)
             P_[i][j] -= K[i] * HP[j];
 }
 
-bool VerticalEstimator::gatedUpdate(const float (&Hrow)[N], float z, float R,
+bool VerticalEstimator::gatedUpdate(const Vec& Hrow, float z, float R,
                                     int& n_rej) {
     float S = R;
     float Hx = 0.0f;
@@ -143,8 +134,9 @@ void VerticalEstimator::updatePad() {
     scalarUpdate(H_VEL, 0.0f, cfg_.R_pad);
 }
 
-bool VerticalEstimator::updateBaros(const BaroSample (&samples)[NUM_BARO],
-                                    bool (&used)[NUM_BARO]) {
+bool VerticalEstimator::updateBaros(
+    const std::array<BaroSample, NUM_BARO>& samples,
+    std::array<bool, NUM_BARO>& used) {
     const bool transonic = x_[V] > cfg_.v_trans_lo && x_[V] < cfg_.v_trans_hi;
     for (int k = 0; k < NUM_BARO; k++) {
         used[k] = false;
