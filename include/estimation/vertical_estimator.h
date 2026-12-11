@@ -21,6 +21,11 @@ struct EstimatorConfig {
     std::array<float, 6> P0 = {0.01f, 0.001f, 0.01f, 1.0f, 100.0f, 100.0f};
 };
 
+// Altitude above the pad from pressure, using the measured pad pressure and
+// temperature and an assumed lapse rate (hypsometric equation).
+float baroAltitude(float p_pa, float p_pad_pa, float T_pad_c,
+                   float lapse_k_per_m);
+
 // One barometer reading for a filter step.
 struct BaroSample {
     bool valid; // new reading this step and within the sensor's range
