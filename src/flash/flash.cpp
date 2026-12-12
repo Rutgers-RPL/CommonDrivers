@@ -40,10 +40,13 @@ namespace Common {
 uint32_t Flash::mount() {
     int err = lfs_mount(&lfs, &config);
     if (err) {
+        LOG("Flash mount error %d, performing reformating!\n", err);
         lfs_format(&lfs, &config);
         int res = lfs_mount(&lfs, &config);
-        if (res < 0)
+        if (res < 0) {
+            LOG("Flash reformat error %d, this is bad!\n", res);
             return -1;
+        }
     }
     bootcount(true);
     return lfs_fs_size(&lfs);
