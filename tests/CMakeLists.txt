@@ -1,5 +1,6 @@
 add_executable(common_drivers_tests)
 
+add_subdirectory(estimation)
 add_subdirectory(sensors)
 add_subdirectory(mocks)
 target_link_libraries(common_drivers_tests PRIVATE common_drivers fff GTest::gtest_main gmock)
