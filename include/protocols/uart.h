@@ -1,6 +1,7 @@
 #ifndef PROTOCOLS_UART_H
 #define PROTOCOLS_UART_H
 
+#include "hal.h"
 #include "protocol.h"
 
 /// Arguably the simplest protocol. UART just sends stuff, much like SPI, but

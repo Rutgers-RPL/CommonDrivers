@@ -74,6 +74,23 @@ public:
     /// @param size   size of the buffer
     /// @return true on success, false on error
     bool append(lfs_file_t* file, const uint8_t* bytes, uint32_t size);
+
+    /// @brief truncates the given file to size 0
+    /// @param file   an opened lfs file
+    /// @return lfs status code
+    uint32_t truncate(lfs_file_t* file);
+
+    /// @brief seeks to the given position for the file
+    /// @param file   an opened lfs file
+    /// @param pos    position to seek to (absolute)
+    /// @return new position of file, negative on error
+    ssize_t seek(lfs_file_t* file, size_t pos);
+
+    /// @brief reads the given file
+    /// @param file   an opened lfs file
+    /// @param buffer a 512 byte buffer to read into
+    /// @return number of byte read, negative on error
+    ssize_t read(lfs_file_t* file, uint8_t buffer[512]);
 };
 } // namespace Common
 

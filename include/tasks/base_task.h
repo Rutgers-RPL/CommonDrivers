@@ -15,10 +15,13 @@ namespace Common {
 /// all tasks and just have them listen for the ones they want.
 namespace TaskEvent {
 enum : uint32_t {
-    Telemetry = (1 << 0),     /// Save to flash, transmit packet over radio
-    Staging = (1 << 1),       /// Perform Staging
-    FlashDisabled = (1 << 2), /// Disable flash
-    /// Note that we can only have 32 events, which should be plenty
+    Telemetry = (1 << 0),       /// Save to flash, transmit packet over radio
+    Staging = (1 << 1),         /// Perform Staging
+    FlashDisabled = (1 << 2),   /// Disable flash
+    FlashRead = (1 << 3),       /// Extract logs from flash
+    FlashErase = (1 << 4),      /// Erase flash logs
+    CommandReceived = (1 << 5), /// Command received
+    /// Note that we can only have 32 events, which should be plenty (I think)
 };
 }
 
