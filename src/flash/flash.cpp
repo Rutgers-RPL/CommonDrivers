@@ -100,4 +100,17 @@ bool Flash::append(lfs_file_t* file, const uint8_t* bytes, uint32_t size) {
     }
     return true;
 }
+
+uint32_t Flash::truncate(lfs_file_t* file) {
+    return lfs_file_truncate(&lfs, file, 0);
+}
+    
+ssize_t Flash::seek(lfs_file_t* file, size_t pos) {
+    return lfs_file_seek(&lfs, file , pos, LFS_SEEK_SET);
+}
+    
+ssize_t Flash::read(lfs_file_t* file, uint8_t buffer[512]) {
+    return lfs_file_read(&lfs, file, buffer, 512);
+}
+
 } // namespace Common
